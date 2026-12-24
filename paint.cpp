@@ -13,6 +13,9 @@ int linex = 0;
 int liney = 0;
 int tool = 0;              
 bool fill_shapes = false;  
+bool secondPoint = false;
+int trix = 0;
+int triy = 0;
 void fill_canvas(Picture& img, int r, int g, int b)
 {
     int y = 0;
@@ -99,15 +102,156 @@ void rectangle(Picture& img, int x1, int y1, int x2, int y2, int r, int g, int b
         y++;
     }
 }
+int find_radius(int dx, int dy)
+{
+    int d2 = dx * dx + dy * dy;
+    int radius = 0;
+    while (radius * radius < d2)
+    {
+        radius++;
+    }
+    return radius;
+}
+void circle(Picture& img, int cx, int cy, int radius, int r, int g, int b, bool filled)
+{
+    int y = cy - radius;
+    while (y <= cy + radius)
+    {
+        int x = cx - radius;
+        while (x <= cx + radius)
+        {
+            int dx = x - cx;
+            int dy = y - cy;
+            int d2 = dx * dx + dy * dy;
+            if (d2 <= radius * radius)
+            {
+                if (filled || d2 >= (radius - 1) * (radius - 1))
+                {
+                    put_pixel(img, x, y, r, g, b);
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
+int smallest(int a, int b, int c)
+{
+    int m = a;
+    if (b < m)
+    {
+        m = b;
+    }
+    if (c < m)
+    {
+        m = c;
+    }
+    return m;
+}
+
+int biggest(int a, int b, int c)
+{
+    int m = a;
+    if (b > m)
+    {
+        m = b;
+    }
+    if (c > m)
+    {
+        m = c;
+    }
+    return m;
+}
+int side(int ax, int ay, int bx, int by, int px, int py)
+{
+    return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+}
+void triangle(Picture& img, int x1, int y1, int x2, int y2, int x3, int y3, int r, int g, int b, bool filled)
+{
+    if (!filled)
+    {
+        line(img, x1, y1, x2, y2, r, g, b);
+        line(img, x2, y2, x3, y3, r, g, b);
+        line(img, x3, y3, x1, y1, r, g, b);
+        return;
+    }
+    int top = smallest(y1, y2, y3);
+    int bottom = biggest(y1, y2, y3);
+    int left = smallest(x1, x2, x3);
+    int right = biggest(x1, x2, x3);
+    int y = top;
+    while (y <= bottom)
+    {
+        int x = left;
+        while (x <= right)
+        {
+            int s1 = side(x1, y1, x2, y2, x, y);
+            int s2 = side(x2, y2, x3, y3, x, y);
+            int s3 = side(x3, y3, x1, y1, x, y);
+            if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0))
+            {
+                put_pixel(img, x, y, r, g, b);
+            }
+            x++;
+        }
+        y++;
+    }
+}
+void arc(Picture& img, int cx, int cy, int radius, int part, int r, int g, int b)
+{
+    int y = cy - radius;
+    while (y <= cy + radius)
+    {
+        int x = cx - radius;
+        while (x <= cx + radius)
+        {
+            int dx = x - cx;
+            int dy = y - cy;
+            int d2 = dx * dx + dy * dy;
+            if (d2 <= radius * radius && d2 >= (radius - 1) * (radius - 1))
+            {
+                bool keep = false;
+                if (part == 0 && y <= cy)
+                {
+                    keep = true;
+                }
+                if (part == 1 && y >= cy)
+                {
+                    keep = true;
+                }
+                if (part == 2 && x <= cx)
+                {
+                    keep = true;
+                }
+                if (part == 3 && x >= cx)
+                {
+                    keep = true;
+                }
+                if (keep)
+                {
+                    put_pixel(img, x, y, r, g, b);
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
 int main() {
     img.W = 400;
     img.H = 300;
     fill_canvas(img, 255, 255, 255);
-    cout << "Hold left mouse: paint\n";
-    cout << "1 black | 2 red | 3 green | 4 blue | 5 eraser (white)\n";
-    cout << "L: line tool | R: rectangle tool | F: filled or outline\n";
-    cout << "Right click twice: draw a line or rectangle between the two points\n";
+    cout << "===== PAINT CONTROLS =====\n";
+    cout << "Left mouse (hold): paint with the brush\n";
+    cout << "Colors: 1 black | 2 red | 3 green | 4 blue | 5 eraser \n";
+    cout << "L: line tool (right click twice)\n";
+    cout << "R: rectangle tool (right click twice, opposite corners)\n";
+    cout << "C: circle tool (right click the center then a point on the edge)\n";
+    cout << "T: triangle tool (right click three times one for each corner)\n";
+    cout << "A: arc tool (right click the center, then click above below left or right of it)\n";
+    cout << "F: switch shapes between outline and filled\n";
     cout << "Q: quit\n";
+    cout << "==========================\n";
     while (display(img, 60)) {
         // is_key_pressed: true only ONCE per key press
         if (is_key_pressed('Q')) {
@@ -147,6 +291,22 @@ int main() {
             tool = 1;
             lineStarted = false;
         }
+        if (is_key_pressed('C'))
+        {
+            tool = 2;
+            lineStarted = false;
+        }
+        if (is_key_pressed('T'))
+        {
+            tool = 3;
+            lineStarted = false;
+            secondPoint = false;
+        }
+        if (is_key_pressed('A'))
+        {
+            tool = 4;
+            lineStarted = false;
+        }
         if (is_key_pressed('F'))
         {
             fill_shapes = !fill_shapes;
@@ -166,19 +326,66 @@ int main() {
                 liney = pos.y;
                 lineStarted = true;
             }
+            else if (tool == 3 && !secondPoint)
+            {
+                trix = pos.x;
+                triy = pos.y;
+                secondPoint = true;
+            }
             else
             {
-                line(img, linex, liney, pos.x, pos.y, brushr, brushg, brushb);
                 if (tool == 0)
                 {
                     line(img, linex, liney, pos.x, pos.y, brushr, brushg, brushb);
                 }
-         
-            else
+                else if (tool == 1)
                 {
                     rectangle(img, linex, liney, pos.x, pos.y, brushr, brushg, brushb, fill_shapes);
                 }
+                else if (tool == 2)
+                {
+                    int radius = find_radius(pos.x - linex, pos.y - liney);
+                    circle(img, linex, liney, radius, brushr, brushg, brushb, fill_shapes);
+                }
+                else if (tool == 3)
+                {
+                    triangle(img, linex, liney, trix, triy, pos.x, pos.y, brushr, brushg, brushb, fill_shapes);
+                }
+                else
+                {
+                    int dx = pos.x - linex;
+                    int dy = pos.y - liney;
+                    int radius = find_radius(dx, dy);
+                    int absdx = dx;
+                    if (absdx < 0)
+                    {
+                        absdx = -absdx;
+                    }
+                    int absdy = dy;
+                    if (absdy < 0)
+                    {
+                        absdy = -absdy;
+                    }
+                    int part = 3;
+                    if (absdy >= absdx)
+                    {
+                        if (dy < 0)
+                        {
+                            part = 0;
+                        }
+                        else
+                        {
+                            part = 1;
+                        }
+                    }
+                    else if (dx < 0)
+                    {
+                        part = 2;
+                    }
+                    arc(img, linex, liney, radius, part, brushr, brushg, brushb);
+                }
                 lineStarted = false;
+                secondPoint = false;
             }
         }
         // is_mouse_left_pressed: true only in the one frame the button goes down
