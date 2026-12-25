@@ -4,18 +4,8 @@
 #include <iostream>
 using namespace std;
 
-Picture img; // You can load any bmp image into this Picture struct and display() will show it in a window.
-int brushr = 0;
-int brushg = 0;
-int brushb = 0;
-bool lineStarted = false;
-int linex = 0;
-int liney = 0;
-int tool = 0;              
-bool fill_shapes = false;  
-bool secondPoint = false;
-int trix = 0;
-int triy = 0;
+Picture img; 
+int shapeKind = 0;    
 void fill_canvas(Picture& img, int r, int g, int b)
 {
     int y = 0;
@@ -237,7 +227,53 @@ void arc(Picture& img, int cx, int cy, int radius, int part, int r, int g, int b
         y++;
     }
 }
+void shape(Picture& img, int cx, int cy, int radius, int kind, int r, int g, int b, bool filled)
+{
+    int shape_count[3] = { 4, 6, 10 };
+    int shape_x[3][10] =
+    {
+        { 0, 100, 0, -100, 0, 0, 0, 0, 0, 0 },
+        { 100, 50, -50, -100, -50, 50, 0, 0, 0, 0 },
+        { 0, 24, 95, 38, 59, 0, -59, -38, -95, -24 }
+    };
+    int shape_y[3][10] =
+    {
+        { -100, 0, 100, 0, 0, 0, 0, 0, 0, 0 },
+        { 0, 87, 87, 0, -87, -87, 0, 0, 0, 0 },
+        { -100, -32, -31, 12, 81, 40, 81, 12, -31, -32 }
+    };
+    int count = shape_count[kind];
+    int i = 0;
+    while (i < count)
+    {
+        int next = (i + 1) % count;
+        int x1 = cx + radius * shape_x[kind][i] / 100;
+        int y1 = cy + radius * shape_y[kind][i] / 100;
+        int x2 = cx + radius * shape_x[kind][next] / 100;
+        int y2 = cy + radius * shape_y[kind][next] / 100;
+        if (filled)
+        {
+            triangle(img, cx, cy, x1, y1, x2, y2, r, g, b, true);
+        }
+        else
+        {
+            line(img, x1, y1, x2, y2, r, g, b);
+        }
+        i++;
+    }
+}
 int main() {
+    int brushr = 0;
+    int brushg = 0;
+    int brushb = 0;
+    bool lineStarted = false;
+    int linex = 0;
+    int liney = 0;
+    int tool = 0;
+    bool fill_shapes = false;
+    bool secondPoint = false;
+    int trix = 0;
+    int triy = 0;
     img.W = 400;
     img.H = 300;
     fill_canvas(img, 255, 255, 255);
@@ -249,13 +285,13 @@ int main() {
     cout << "C: circle tool (right click the center then a point on the edge)\n";
     cout << "T: triangle tool (right click three times one for each corner)\n";
     cout << "A: arc tool (right click the center, then click above below left or right of it)\n";
+    cout << "S: shape tool (press S again for diamond, hexagon, star)\n";
     cout << "F: switch shapes between outline and filled\n";
     cout << "Q: quit\n";
     cout << "==========================\n";
     while (display(img, 60)) {
-        // is_key_pressed: true only ONCE per key press
         if (is_key_pressed('Q')) {
-            close_display();   // display() returns false next time, so the loop ends
+            close_display();   
         }
         if (is_key_pressed('1'))
         {
@@ -307,6 +343,27 @@ int main() {
             tool = 4;
             lineStarted = false;
         }
+        if (is_key_pressed('S'))
+        {
+            if (tool == 5)
+            {
+                shapeKind = (shapeKind + 1) % 3;
+            }
+            tool = 5;
+            lineStarted = false;
+            if (shapeKind == 0)
+            {
+                cout << "Shape:diamond\n";
+            }
+            else if (shapeKind == 1)
+            {
+                cout << "Shape:hexagon\n";
+            }
+            else
+            {
+                cout << "Shape:star\n";
+            }
+        }
         if (is_key_pressed('F'))
         {
             fill_shapes = !fill_shapes;
@@ -351,7 +408,7 @@ int main() {
                 {
                     triangle(img, linex, liney, trix, triy, pos.x, pos.y, brushr, brushg, brushb, fill_shapes);
                 }
-                else
+                else if (tool == 4)
                 {
                     int dx = pos.x - linex;
                     int dy = pos.y - liney;
@@ -384,20 +441,22 @@ int main() {
                     }
                     arc(img, linex, liney, radius, part, brushr, brushg, brushb);
                 }
+                else
+                {
+                    int radius = find_radius(pos.x - linex, pos.y - liney);
+                    shape(img, linex, liney, radius, shapeKind, brushr, brushg, brushb, fill_shapes);
+                }
                 lineStarted = false;
                 secondPoint = false;
             }
         }
-        // is_mouse_left_pressed: true only in the one frame the button goes down
         if (is_mouse_left_pressed()) {
             Position pos = get_mouse_pos();
             cout << "Clicked at " << pos.x << ", " << pos.y
                 << " after " << get_time() << " seconds\n";
         }
-        // is_mouse_left_down: true in EVERY frame while the button is held
         if (is_mouse_left_down()) {
             Position pos = get_mouse_pos();
-            // 5x5 patch (25 pixels around cursor), clamped to image bounds
             int dy = -2;
             while (dy <= 2) {
                 int dx = -2;
